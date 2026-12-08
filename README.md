@@ -89,6 +89,7 @@ nagaed-hurdle-task/
 ├── architecture.png                  # One-page system architecture diagram (PNG)
 ├── architecture.pdf                  # One-page system architecture diagram (PDF)
 └── README.md                         # Candidate details, architecture & full setup guide
+```
 
 ---
 
@@ -110,3 +111,151 @@ nagaed-hurdle-task/
 ```bash
 git clone [https://github.com/davisjjohney/nagaed-hurdle-task.git](https://github.com/davisjjohney/nagaed-hurdle-task.git)
 cd nagaed-hurdle-task
+```
+
+### Step 2: Configure Environment Variables
+Copy the root `.env.example` template to `.env`:
+- **macOS / Linux / Git Bash:**
+  ```bash
+  cp .env.example .env
+  ```
+- **Windows PowerShell:**
+  ```powershell
+  Copy-Item .env.example .env
+  ```
+
+Open `.env` in any text editor and set your values:
+```env
+# MySQL Database Configuration
+MYSQL_ROOT_PASSWORD=rootpassword
+MYSQL_DATABASE=nagaed_auth
+
+# Node.js Auth Backend Configuration
+JWT_SECRET=replace_with_a_strong_random_secret_key
+JWT_EXPIRES_IN=1d
+
+# FastAPI Groq Microservice Configuration
+GROQ_API_KEY=gsk_your_actual_groq_api_key_here
+GROQ_MODEL=openai/gpt-oss-20b
+```
+
+### Step 3: Build and Start All Containers
+Run Docker Compose in detached mode to build the multi-stage images and start all 4 services:
+```bash
+docker compose up --build -d
+```
+*(Note for Windows PowerShell users: If `docker` is not recognized in a new terminal session, add Docker's binary path first with `$env:Path += ";C:\Program Files\Docker\Docker\resources\bin"`.)*
+
+### Step 4: Verify Container Health
+Wait ~15–20 seconds for MySQL initialization and health checks to complete, then check container status:
+```bash
+docker compose ps
+```
+Confirm all four containers show **`Up (healthy)`**:
+- `nagaed-mysql-db` (`3306/tcp` internal only)
+- `nagaed-node-backend` (`0.0.0.0:5000->5000/tcp`)
+- `nagaed-fastapi-ai` (`0.0.0.0:8000->8000/tcp`)
+- `nagaed-react-frontend` (`0.0.0.0:80->8080/tcp`)
+
+### Step 5: Test the Running Application
+1. **Open the Web App:** Navigate to **http://localhost** in your browser.
+2. **Generate AI Usernames:** Click **Register**, enter interests (e.g., `cloud computing, coffee, hiking`), and click **Suggest** to populate 3 clickable username chips from Groq.
+3. **Register & Log In:** Complete the registration form, log in with your credentials, and verify your profile loads on the protected Dashboard.
+4. **Inspect API Endpoints Directly:**
+   - **Backend Health:** http://localhost:5000/health
+   - **FastAPI Interactive Swagger UI:** http://localhost:8000/docs
+
+### Stopping & Cleaning Up Containers
+- **Stop all services (keep database data):**
+  ```bash
+  docker compose down
+  ```
+- **Stop all services and delete database volume:**
+  ```bash
+  docker compose down -v
+  ```
+
+---
+
+## 6. Full Setup Instructions — Manual Local Development (Without Docker)
+
+If you want to run each microservice directly on your host machine:
+
+### Step 1: Create the MySQL Database
+Start MySQL 8.0 locally and create the `nagaed_auth` database:
+```sql
+CREATE DATABASE IF NOT EXISTS nagaed_auth;
+```
+*(The Node.js backend automatically creates the `users` table with `id`, `username`, `email`, `password_hash`, `address`, and `created_at` on first boot.)*
+
+### Step 2: Configure & Start the Node.js Backend (`http://localhost:5000`)
+```bash
+cd backend
+cp .env.example .env
+```
+Update `backend/.env` with your local MySQL credentials (`DB_HOST=localhost`, `DB_PORT=3306`, `DB_USER=root`, `DB_PASSWORD`, `DB_NAME=nagaed_auth`, `JWT_SECRET`), then install dependencies and start the server:
+```bash
+npm install
+npm run dev
+```
+
+### Step 3: Configure & Start the FastAPI AI Microservice (`http://localhost:8000`)
+Open a second terminal:
+```bash
+cd ai-service
+python -m venv venv
+```
+Activate the virtual environment:
+- **Windows PowerShell:** `.\venv\Scripts\Activate.ps1`
+- **macOS / Linux:** `source venv/bin/activate`
+
+Install packages, configure `.env` with your `GROQ_API_KEY`, and start Uvicorn:
+```bash
+pip install -r requirements.txt
+cp .env.example .env
+# Edit ai-service/.env and set GROQ_API_KEY=gsk_...
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+### Step 4: Configure & Start the React Frontend (`http://localhost:5173`)
+Open a third terminal:
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
+Open **http://localhost:5173** in your browser.
+
+---
+
+## 7. Environment Variables Reference
+
+| Variable | Used By | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `MYSQL_ROOT_PASSWORD` | `db`, `backend` | `rootpassword` | Root password for MySQL 8.0 |
+| `MYSQL_DATABASE` | `db`, `backend` | `nagaed_auth` | MySQL database name |
+| `JWT_SECRET` | `backend` | — | Secret key used to sign and verify JWT tokens |
+| `JWT_EXPIRES_IN` | `backend` | `1d` | JWT expiration duration |
+| `GROQ_API_KEY` | `ai-service` | — | API key from [console.groq.com](https://console.groq.com) |
+| `GROQ_MODEL` | `ai-service` | `openai/gpt-oss-20b` | Preferred Groq chat model ID (auto-falls back if unavailable) |
+
+---
+
+## 8. API Endpoints Reference
+
+| Service | Method | Endpoint | Auth Required | Request Payload / Headers |
+| :--- | :--- | :--- | :--- | :--- |
+| `backend` | `GET` | `/health` | No | Returns `200 OK` service status |
+| `backend` | `POST` | `/api/register` | No | JSON: `{ "username", "email", "password", "address" }` |
+| `backend` | `POST` | `/api/login` | No | JSON: `{ "email", "password" }` → returns `token` & `user` |
+| `backend` | `GET` | `/api/users/:id` | Yes | Header: `Authorization: Bearer <token>` |
+| `ai-service` | `GET` | `/health` | No | Returns `200 OK` service status |
+| `ai-service` | `POST` | `/api/suggest-username` | No | JSON: `{ "interests": "cloud computing, coffee, hiking" }` |
+
+---
+
+## 9. Troubleshooting
+- **Port `80`, `5000`, or `8000` already in use:** Stop any local Node, Uvicorn, or web server processes running on those ports before executing `docker compose up --build -d`.
+- **`GROQ_API_KEY is not configured` or `502 Bad Gateway` on username suggestion:** Ensure `.env` exists in the repository root with a valid `GROQ_API_KEY`, then recreate the AI container with `docker compose up -d ai-service`.
+- **Viewing container logs for debugging:** Run `docker compose logs -f backend` or `docker compose logs -f ai-service` to inspect real-time logs.
