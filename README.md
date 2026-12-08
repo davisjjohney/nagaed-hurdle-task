@@ -89,3 +89,24 @@ nagaed-hurdle-task/
 ├── architecture.png                  # One-page system architecture diagram (PNG)
 ├── architecture.pdf                  # One-page system architecture diagram (PDF)
 └── README.md                         # Candidate details, architecture & full setup guide
+
+---
+
+## 4. Prerequisites
+### Option A: Docker Compose Setup (Recommended)
+- **Docker Desktop** (Engine 24+ and Docker Compose v2+) running on Windows, macOS, or Linux.
+- A free **Groq API Key** from [console.groq.com](https://console.groq.com).
+
+### Option B: Manual Local Setup (Without Docker)
+- **Node.js** v20+ and `npm`
+- **Python** 3.11+ and `pip`
+- **MySQL Server** 8.0+ running locally on port `3306`
+
+---
+
+## 5. Full Setup Instructions — Docker Compose (Recommended)
+
+### Step 1: Clone the Repository
+```bash
+git clone [https://github.com/davisjjohney/nagaed-hurdle-task.git](https://github.com/davisjjohney/nagaed-hurdle-task.git)
+cd nagaed-hurdle-task
